@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GLM-4 流式对话</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🤖 GLM-4 流式对话系统</h1>
+            <div class="status">
+                <span class="status-indicator" id="statusIndicator"></span>
+                <span id="statusText">准备就绪</span>
+            </div>
+        </header>
+
+        <div class="chat-container">
+            <div class="chat-messages" id="chatMessages">
+                <div class="welcome-message">
+                    <h2>欢迎使用 GLM-4 对话系统</h2>
+                    <p>这是一个基于 GLM-4 模型的流式对话界面，支持实时响应。</p>
+                    <p>请在下方输入您的问题开始对话...</p>
+                </div>
+            </div>
+
+            <div class="input-container">
+                <textarea
+                    id="userInput"
+                    placeholder="输入您的问题..."
+                    rows="3"
+                    autofocus
+                ></textarea>
+                <div class="button-group">
+                    <button id="sendBtn" class="send-btn">
+                        <span>发送</span>
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                            <path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                    </button>
+                    <button id="clearBtn" class="clear-btn">清空对话</button>
+                    <label class="toggle-container">
+                        <input type="checkbox" id="streamToggle" checked>
+                        <span class="toggle-label">流式输出</span>
+                    </label>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>

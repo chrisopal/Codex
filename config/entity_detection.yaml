@@ -1,0 +1,231 @@
+# EKIP Entity Detection DSL
+# Version: 1.0
+#
+# This DSL defines rules for detecting potential Knowledge Entities from text segments.
+# Rules are applied in priority order (lower number = higher priority).
+#
+# CRITICAL PRINCIPLES:
+# 1. Rules generate CANDIDATES, not final Entities
+# 2. LLM is used for understanding, not decision-making
+# 3. Rules can be versioned and evolved independently of models
+
+entity_detection:
+  version: "1.0"
+
+  # Entity types supported (must match EntityType enum)
+  entity_types:
+    - Rule
+    - Procedure
+    - Policy
+    - Definition
+    - Metric
+    - Decision
+    - Constraint
+
+  # Detection rules
+  # Each rule has:
+  #   - id: Unique identifier
+  #   - when: Conditions that must be met
+  #   - then: Action to take (candidate_type, confidence_hint)
+  #   - priority: Execution priority (lower = higher)
+  rules:
+    # ========================================================================
+    # Rule Entity Detection
+    # ========================================================================
+    - id: rule_mandatory_must
+      when:
+        sentence_contains_any: ["必须", "must", "shall"]
+      then:
+        candidate_type: Rule
+        confidence_hint: 0.85
+      priority: 1
+
+    - id: rule_mandatory_should
+      when:
+        sentence_contains_any: ["应当", "应", "should"]
+      then:
+        candidate_type: Rule
+        confidence_hint: 0.75
+      priority: 2
+
+    - id: rule_prohibition
+      when:
+        sentence_contains_any: ["禁止", "不得", "must not", "shall not"]
+      then:
+        candidate_type: Rule
+        confidence_hint: 0.85
+      priority: 1
+
+    # ========================================================================
+    # Procedure Entity Detection
+    # ========================================================================
+    - id: procedure_steps_chinese
+      when:
+        sequence_markers: ["步骤", "①", "②", "③", "④", "⑤"]
+      then:
+        candidate_type: Procedure
+        confidence_hint: 0.80
+      priority: 2
+
+    - id: procedure_steps_english
+      when:
+        sequence_markers: ["Step", "step", "1.", "2.", "3."]
+      then:
+        candidate_type: Procedure
+        confidence_hint: 0.75
+      priority: 2
+
+    - id: procedure_how_to
+      when:
+        sentence_contains_any: ["如何", "怎样", "how to", "操作流程", "作业步骤"]
+      then:
+        candidate_type: Procedure
+        confidence_hint: 0.70
+      priority: 3
+
+    # ========================================================================
+    # Policy Entity Detection
+    # ========================================================================
+    - id: policy_institutional
+      when:
+        sentence_contains_any: ["公司应", "企业应", "组织应", "建立", "制定", "制度"]
+      then:
+        candidate_type: Policy
+        confidence_hint: 0.70
+      priority: 3
+
+    - id: policy_english
+      when:
+        sentence_contains_any: ["policy", "shall establish", "framework", "governance"]
+      then:
+        candidate_type: Policy
+        confidence_hint: 0.65
+      priority: 4
+
+    # ========================================================================
+    # Definition Entity Detection
+    # ========================================================================
+    - id: definition_chinese
+      when:
+        sentence_matches_pattern: "(.+)(是指|定义为|表示|指的是)(.+)"
+      then:
+        candidate_type: Definition
+        confidence_hint: 0.80
+      priority: 2
+
+    - id: definition_english
+      when:
+        sentence_matches_pattern: "(.+)(means|refers to|is defined as|indicates)(.+)"
+      then:
+        candidate_type: Definition
+        confidence_hint: 0.80
+      priority: 2
+
+    - id: definition_colon
+      when:
+        sentence_matches_pattern: "^[A-Z][A-Za-z0-9]+:(.+)"
+      then:
+        candidate_type: Definition
+        confidence_hint: 0.60
+      priority: 5
+
+    # ========================================================================
+    # Metric Entity Detection
+    # ========================================================================
+    - id: metric_formula
+      when:
+        sentence_contains_any: ["=", "×", "÷", "计算公式"]
+      then:
+        candidate_type: Metric
+        confidence_hint: 0.75
+      priority: 3
+
+    - id: metric_calculation
+      when:
+        sentence_contains_any: ["计算方法", "计算", "formula", "calculation"]
+        min_length: 10
+      then:
+        candidate_type: Metric
+        confidence_hint: 0.70
+      priority: 4
+
+    - id: metric_kpi
+      when:
+        sentence_contains_any: ["KPI", "指标", "metric", "率", "efficiency", "效率"]
+      then:
+        candidate_type: Metric
+        confidence_hint: 0.60
+      priority: 5
+
+    # ========================================================================
+    # Decision Entity Detection
+    # ========================================================================
+    - id: decision_if_then_chinese
+      when:
+        sentence_contains_all: ["如果", "则"]
+      then:
+        candidate_type: Decision
+        confidence_hint: 0.75
+      priority: 3
+
+    - id: decision_if_then_english
+      when:
+        sentence_matches_pattern: "(?i)(if|when)(.+)(then|should)"
+      then:
+        candidate_type: Decision
+        confidence_hint: 0.75
+      priority: 3
+
+    - id: decision_conditional_action
+      when:
+        sentence_contains_any: ["若", "当", "应立即", "需要", "必须采取"]
+      then:
+        candidate_type: Decision
+        confidence_hint: 0.65
+      priority: 4
+
+    # ========================================================================
+    # Constraint Entity Detection
+    # ========================================================================
+    - id: constraint_boundary
+      when:
+        sentence_contains_any: ["不得超过", "不得低于", "范围", "限制", "边界"]
+      then:
+        candidate_type: Constraint
+        confidence_hint: 0.70
+      priority: 3
+
+    - id: constraint_prohibition_context
+      when:
+        sentence_contains_any: ["不得", "禁止", "不允许", "环境下"]
+      then:
+        candidate_type: Constraint
+        confidence_hint: 0.65
+      priority: 4
+
+    - id: constraint_technical
+      when:
+        sentence_contains_any: ["温度", "压力", "湿度", "threshold", "limit"]
+        sentence_contains_any: [">", "<", "≥", "≤"]
+      then:
+        candidate_type: Constraint
+        confidence_hint: 0.70
+      priority: 3
+
+  # Configuration for LLM-assisted detection (optional)
+  llm_config:
+    enabled: false
+    model: "gpt-4"
+    prompt_template: |
+      Analyze the following text and determine if it contains a knowledge entity.
+      If yes, classify it as one of: Rule, Procedure, Policy, Definition, Metric, Decision, Constraint.
+
+      Text: {text}
+
+      Respond with JSON:
+      {
+        "is_entity": true/false,
+        "entity_type": "type",
+        "confidence": 0.0-1.0,
+        "reasoning": "brief explanation"
+      }

@@ -1,0 +1,194 @@
+# EKIP Candidate Scoring DSL
+# Version: 1.0
+#
+# This DSL defines how Knowledge Candidates are scored across multiple dimensions.
+# Scores feed into the Decision Engine but do NOT make the final decision.
+#
+# CRITICAL PRINCIPLES:
+# 1. Scoring provides input, not decisions
+# 2. All dimensions are configurable and explainable
+# 3. Thresholds can be adjusted based on business needs
+
+candidate_scoring:
+  version: "1.0"
+
+  # Scoring dimensions
+  # Each dimension has:
+  #   - weight: Contribution to total score (should sum to ~1.0)
+  #   - rule: List of conditions and scores
+  dimensions:
+    # ========================================================================
+    # Atomicity: Is this a single, focused concept?
+    # ========================================================================
+    atomicity:
+      weight: 0.25
+      description: "Measures if the entity is a single, atomic concept"
+      rule:
+        - if: "sentence_count <= 2"
+          score: 1.0
+          reason: "Very concise, single concept"
+
+        - if: "sentence_count <= 4"
+          score: 0.7
+          reason: "Moderately focused"
+
+        - if: "sentence_count <= 6"
+          score: 0.5
+          reason: "Somewhat verbose"
+
+        - if: "sentence_count > 6"
+          score: 0.3
+          reason: "Too long, may contain multiple concepts"
+
+    # ========================================================================
+    # Independence: Can it be understood without external context?
+    # ========================================================================
+    independence:
+      weight: 0.25
+      description: "Measures if the entity is self-contained"
+      rule:
+        - if: "requires_external_reference == false"
+          score: 1.0
+          reason: "Fully self-contained"
+
+        - if: "requires_external_reference == true"
+          score: 0.5
+          reason: "Requires external references"
+
+    # ========================================================================
+    # Reusability: Can it be referenced and reused?
+    # ========================================================================
+    reusability:
+      weight: 0.20
+      description: "Measures potential for reuse across contexts"
+      rule:
+        - if: "word_count >= 15"
+          score: 0.9
+          reason: "Substantial content for reuse"
+
+        - if: "word_count >= 10"
+          score: 0.7
+          reason: "Adequate content"
+
+        - if: "word_count >= 5"
+          score: 0.5
+          reason: "Minimal content"
+
+        - if: "word_count < 5"
+          score: 0.2
+          reason: "Too short to be useful"
+
+    # ========================================================================
+    # Authority: How authoritative is the source?
+    # ========================================================================
+    authority:
+      weight: 0.15
+      description: "Measures authority level of source"
+      rule:
+        - if: "source_level in ['ISO', 'National']"
+          score: 1.0
+          reason: "Highest authority (standards)"
+
+        - if: "source_level in ['SOP']"
+          score: 0.9
+          reason: "High authority (SOP)"
+
+        - if: "source_level in ['Guideline']"
+          score: 0.7
+          reason: "Medium authority"
+
+        - if: "source_level in ['Internal']"
+          score: 0.5
+          reason: "Internal document"
+
+        - if: "source_level in ['Unknown']"
+          score: 0.3
+          reason: "Unknown source authority"
+
+    # ========================================================================
+    # Specificity: How specific and actionable is it?
+    # ========================================================================
+    specificity:
+      weight: 0.15
+      description: "Measures specificity and actionability"
+      rule:
+        - if: "has_formula == true"
+          score: 1.0
+          reason: "Contains specific formula"
+
+        - if: "has_numbers == true"
+          score: 0.8
+          reason: "Contains specific numbers/thresholds"
+
+        - if: "word_count >= 15"
+          score: 0.6
+          reason: "Detailed description"
+
+        - if: "word_count >= 8"
+          score: 0.4
+          reason: "Some detail"
+
+        - if: "word_count < 8"
+          score: 0.2
+          reason: "Too vague"
+
+  # Decision thresholds
+  # These thresholds determine automatic actions
+  decision:
+    # Score >= accept_threshold: Automatically accept
+    accept_threshold: 0.75
+
+    # Score between review_threshold and accept_threshold: Human review required
+    review_threshold: 0.55
+
+    # Score < review_threshold: Automatically reject
+
+  # Type-specific adjustments (optional)
+  # Different entity types may have different quality expectations
+  type_adjustments:
+    Rule:
+      atomicity_weight: 0.30  # Rules should be very focused
+      independence_weight: 0.30
+
+    Procedure:
+      atomicity_weight: 0.15  # Procedures can be longer
+      reusability_weight: 0.25
+
+    Definition:
+      independence_weight: 0.35  # Definitions must be self-contained
+      specificity_weight: 0.20
+
+    Metric:
+      specificity_weight: 0.30  # Metrics need formulas/numbers
+      authority_weight: 0.20
+
+    Policy:
+      authority_weight: 0.25  # Policies need high authority
+      atomicity_weight: 0.20
+
+    Decision:
+      specificity_weight: 0.25  # Decisions need clear conditions
+      independence_weight: 0.25
+
+    Constraint:
+      specificity_weight: 0.30  # Constraints need specific thresholds
+      authority_weight: 0.20
+
+  # Quality gates (additional checks)
+  # If any gate fails, candidate gets flagged for review
+  quality_gates:
+    - name: "minimum_length"
+      condition: "word_count >= 3"
+      failure_action: "flag_for_review"
+
+    - name: "maximum_length"
+      condition: "word_count <= 200"
+      failure_action: "flag_for_review"
+
+    - name: "no_placeholder_text"
+      condition: "not contains ['TODO', 'TBD', 'FIXME']"
+      failure_action: "auto_reject"
+
+    - name: "has_meaningful_content"
+      condition: "word_count >= 5"
+      failure_action: "auto_reject"
